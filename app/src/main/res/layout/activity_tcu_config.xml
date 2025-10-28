@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Device Info Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:padding="16dp"
+            android:orientation="vertical"
+            android:elevation="3dp">
+
+            <TextView
+                android:id="@+id/txtDeviceName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Connected to: TCU-001"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtDeviceMac"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="MAC: XX:XX:XX:XX:XX:XX"
+                android:textSize="14sp"
+                android:layout_marginTop="4dp" />
+
+            <TextView
+                android:id="@+id/txtConnectionStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Status: Connected ✅"
+                android:textSize="14sp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- Configuration Buttons -->
+        <EditText
+            android:id="@+id/etWifiSsid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Wi‑Fi SSID"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/etWifiPassword"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Wi‑Fi Password"
+            android:inputType="textPassword"
+            android:layout_marginTop="8dp" />
+
+        <EditText
+            android:id="@+id/etTcuId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="TCU ID"
+            android:inputType="text"
+            android:layout_marginTop="8dp" />
+
+        <EditText
+            android:id="@+id/etDeviceId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Device ID"
+            android:inputType="text"
+            android:layout_marginTop="8dp" />
+
+        <Button
+            android:id="@+id/btnSendConfig"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="📤 Send Configuration"
+            android:layout_marginTop="12dp" />
+
+        <Button
+            android:id="@+id/btnFetchLogs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="📜 Fetch Logs"
+            android:layout_marginTop="8dp" />
+
+        <Button
+            android:id="@+id/btnRestartDevice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="🔄 Restart Device"
+            android:layout_marginTop="8dp" />
+
+        <!-- Disconnect -->
+        <Button
+            android:id="@+id/btnDisconnect"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Disconnect"
+            android:layout_marginTop="20dp"
+            android:backgroundTint="#FF5555"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+</ScrollView>
