@@ -3,7 +3,6 @@ package com.dewa.devconf.utils
 import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -11,23 +10,27 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 
 object PermissionUtils {
 
     // 🪄 Permissions for Android below API 31
     private val bluetoothPermissionsBelowS = arrayOf(
+        Manifest.permission.BLUETOOTH,
+        Manifest.permission.BLUETOOTH_ADMIN,
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION
     )
 
-    // 🪄 Permissions for Android 12+ (S)
+    // 🧩 Permissions for Android 12+ (API 31 and above)
     private val bluetoothPermissionsAboveS = arrayOf(
         Manifest.permission.BLUETOOTH_SCAN,
         Manifest.permission.BLUETOOTH_CONNECT,
         Manifest.permission.ACCESS_FINE_LOCATION
     )
 
+    /**
+     * ✅ Returns the correct permission list based on the Android version
+     */
     fun getRequiredBluetoothPermissions(): Array<String> {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             bluetoothPermissionsAboveS

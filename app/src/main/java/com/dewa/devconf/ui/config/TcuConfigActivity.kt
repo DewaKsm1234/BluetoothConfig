@@ -73,8 +73,23 @@ class TcuConfigActivity : AppCompatActivity() {
 
                 val out = socket!!.outputStream
                 val `in` = socket!!.inputStream
-                out.write(packet.toByteArray())
-                out.flush()
+                try {
+                    out.write(packet.toByteArray())
+                    out.flush()
+                } catch (writeErr: Exception) {
+                    // Try one reconnect and resend in case server closed RFCOMM
+                    try { BluetoothConnectionHolder.disconnect() } catch (_: Exception) {}
+                    val reconnected = try {
+                        socket = BluetoothConnectionHolder.connect(device)
+                        true
+                    } catch (_: Exception) { false }
+                    if (reconnected) {
+                        out.write(packet.toByteArray())
+                        out.flush()
+                    } else {
+                        throw writeErr
+                    }
+                }
 
                 // Faster response window for quick transfer
                 val start = System.currentTimeMillis()

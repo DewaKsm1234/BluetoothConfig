@@ -17,8 +17,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.dewa.devconf.databinding.ActivityDeviceScanBinding
 import com.dewa.devconf.config.TcuConfigActivity
 import com.dewa.devconf.utils.PermissionUtils
+import com.dewa.devconf.connection.BluetoothConnectionHolder
 import java.util.*
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import com.dewa.devconf.device.DeviceListAdapter
 import com.dewa.devconf.connection.PairedDevicesActivity
 
@@ -63,7 +65,6 @@ class DeviceScanActivity : AppCompatActivity() {
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
                     isClassicScanning = false
-                    Toast.makeText(this@DeviceScanActivity, "Classic scan finished", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -96,8 +97,8 @@ class DeviceScanActivity : AppCompatActivity() {
             this,
             classicDevices,
             onConnectClick = { connectToDevice(it) },
-            onSecondaryClick = { pairWithDevice(it) },
-            secondaryText = "Pair"
+            onSecondaryClick = { },
+            secondaryText = ""
         )
         binding.recyclerDevices.layoutManager = LinearLayoutManager(this)
         binding.recyclerDevices.adapter = deviceListAdapter
@@ -143,17 +144,31 @@ class DeviceScanActivity : AppCompatActivity() {
     // -------------------
     // CLASSIC SCAN
     // -------------------
+    private val enableBluetoothLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                // Bluetooth has been enabled
+                Toast.makeText(this, "Bluetooth enabled", Toast.LENGTH_SHORT).show()
+                // Optionally, restart your scan
+                startClassicScan()
+            } else {
+                Toast.makeText(this, "Bluetooth not enabled", Toast.LENGTH_SHORT).show()
+            }
+        }
+
     private fun startClassicScan() {
         if (!PermissionUtils.hasBluetoothPermissions(this)) {
             Toast.makeText(this, "Bluetooth permission required", Toast.LENGTH_SHORT).show()
             return
         }
+
         if (bluetoothAdapter?.isEnabled != true) {
-            Toast.makeText(this, "Enable Bluetooth first", Toast.LENGTH_SHORT).show()
+            val enableBtIntent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+            enableBluetoothLauncher.launch(enableBtIntent)
             return
         }
 
-        classicDevices.clear()
+    classicDevices.clear()
         deviceListAdapter.notifyDataSetChanged()
 
         val filter = IntentFilter().apply {
@@ -163,10 +178,15 @@ class DeviceScanActivity : AppCompatActivity() {
         registerReceiver(classicReceiver, filter)
 
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+            // If a discovery is already running, cancel it for immediate restart
+            try {
+                if (bluetoothAdapter?.isDiscovering == true) {
+                    bluetoothAdapter?.cancelDiscovery()
+                }
+            } catch (_: SecurityException) {}
+
             bluetoothAdapter?.startDiscovery()
             isClassicScanning = true
-            Toast.makeText(this, "Scanning Classic…", Toast.LENGTH_SHORT).show()
-            handler.postDelayed({ stopClassicScan() }, SCAN_PERIOD)
         } else {
             Toast.makeText(this, "Missing BLUETOOTH_CONNECT permission", Toast.LENGTH_SHORT).show()
         }
@@ -178,7 +198,6 @@ class DeviceScanActivity : AppCompatActivity() {
                 bluetoothAdapter?.cancelDiscovery()
             }
             isClassicScanning = false
-            Toast.makeText(this, "Classic scan finished", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -198,8 +217,8 @@ class DeviceScanActivity : AppCompatActivity() {
         bleDevices.clear()
         deviceListAdapter = DeviceListAdapter(this, bleDevices,
             onConnectClick = { connectToDevice(it) },
-            onSecondaryClick = { pairWithDevice(it) },
-            secondaryText = "Pair")
+            onSecondaryClick = { },
+            secondaryText = "")
         binding.recyclerDevices.adapter = deviceListAdapter
 
         bluetoothLeScanner = bluetoothAdapter?.bluetoothLeScanner
@@ -211,11 +230,13 @@ class DeviceScanActivity : AppCompatActivity() {
         val filters = emptyList<ScanFilter>() // placeholder; could be filtered by category
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
 
+        // If a BLE scan is already running, stop it for immediate restart
+        if (isBleScanning) {
+            stopBleScan()
+        }
         isBleScanning = true
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED) {
             bluetoothLeScanner?.startScan(filters, settings, bleScanCallback)
-            Toast.makeText(this, "Scanning BLE…", Toast.LENGTH_SHORT).show()
-            handler.postDelayed({ stopBleScan() }, SCAN_PERIOD)
         }
     }
 
@@ -225,7 +246,6 @@ class DeviceScanActivity : AppCompatActivity() {
                 bluetoothLeScanner?.stopScan(bleScanCallback)
             }
             isBleScanning = false
-            Toast.makeText(this, "BLE scan finished", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -259,11 +279,38 @@ class DeviceScanActivity : AppCompatActivity() {
         }
         Thread {
             try {
-                val socket = device.createRfcommSocketToServiceRecord(TCU_SERVICE_UUID)
+                if (BluetoothConnectionHolder.isConnected() && BluetoothConnectionHolder.getDeviceAddress() == device.address) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Already connected to ${safeGetDeviceName(device)}", Toast.LENGTH_SHORT).show()
+                        val intent = Intent(this, TcuConfigActivity::class.java)
+                        intent.putExtra("device_address", device.address)
+                        startActivity(intent)
+                    }
+                    return@Thread
+                }
+
                 if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
                     bluetoothAdapter?.cancelDiscovery()
                 }
-                socket.connect()
+
+                // Merge pair + connect: if not bonded, pair first
+                val isBonded = try { device.bondState == BluetoothDevice.BOND_BONDED } catch (_: SecurityException) { false }
+                if (!isBonded) {
+                    try {
+                        val started = device.createBond()
+                        if (started) {
+                            val startWait = System.currentTimeMillis()
+                            while (System.currentTimeMillis() - startWait < 8000) {
+                                val state = try { device.bondState } catch (_: SecurityException) { BluetoothDevice.BOND_NONE }
+                                if (state == BluetoothDevice.BOND_BONDED) break
+                                if (state == BluetoothDevice.BOND_NONE) break
+                                Thread.sleep(150)
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                val socket = BluetoothConnectionHolder.connect(device)
                 runOnUiThread {
                     Toast.makeText(this, "Connected to ${safeGetDeviceName(device)}", Toast.LENGTH_SHORT).show()
                     val intent = Intent(this, TcuConfigActivity::class.java)
@@ -277,18 +324,18 @@ class DeviceScanActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun pairWithDevice(device: BluetoothDevice) {
-        if (!PermissionUtils.hasBluetoothPermissions(this)) {
-            Toast.makeText(this, "Bluetooth permission required", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            val success = device.createBond()
-            if (success) Toast.makeText(this, "Pairing started: ${safeGetDeviceName(device)}", Toast.LENGTH_SHORT).show()
-        } catch (e: SecurityException) {
-            Toast.makeText(this, "Missing permission to pair", Toast.LENGTH_SHORT).show()
-        }
-    }
+//    private fun pairWithDevice(device: BluetoothDevice) {
+//        if (!PermissionUtils.hasBluetoothPermissions(this)) {
+//            Toast.makeText(this, "Bluetooth permission required", Toast.LENGTH_SHORT).show()
+//            return
+//        }
+//        try {
+//            val success = device.createBond()
+//            if (success) Toast.makeText(this, "Pairing started: ${safeGetDeviceName(device)}", Toast.LENGTH_SHORT).show()
+//        } catch (e: SecurityException) {
+//            Toast.makeText(this, "Missing permission to pair", Toast.LENGTH_SHORT).show()
+//        }
+//    }
 
     private fun safeGetDeviceName(device: BluetoothDevice): String {
         return if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {

@@ -3,8 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Permissions -->
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
 
     <!-- For Android 11 and below -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -48,9 +48,6 @@
         <activity
             android:name=".connection.PairedDevicesActivity"
             android:exported="false" />
-
-
-
 
     </application>
 </manifest>
