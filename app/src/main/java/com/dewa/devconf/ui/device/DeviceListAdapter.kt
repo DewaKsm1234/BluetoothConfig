@@ -55,8 +55,13 @@ class DeviceListAdapter(
         holder.txtAddress.text = device.address
 
         holder.btnConnect.setOnClickListener { onConnectClick(device) }
-        holder.btnPair.text = secondaryText
-        holder.btnPair.setOnClickListener { onSecondaryClick(device) }
+        if (secondaryText.isBlank()) {
+            holder.btnPair.visibility = View.GONE
+        } else {
+            holder.btnPair.visibility = View.VISIBLE
+            holder.btnPair.text = secondaryText
+            holder.btnPair.setOnClickListener { onSecondaryClick(device) }
+        }
     }
 
     override fun getItemCount(): Int = devices.size

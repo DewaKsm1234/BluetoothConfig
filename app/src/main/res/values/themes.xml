@@ -2,5 +2,7 @@
     <!-- Base application theme (Material 3). -->
     <style name="Theme.Devconf" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:statusBarColor">?attr/colorPrimary</item>
+        <item name="android:fitsSystemWindows">true</item>
+
     </style>
 </resources>

@@ -15,12 +15,18 @@ import com.dewa.devconf.device.CategoryAdapter
 import com.dewa.devconf.scan.DeviceScanActivity
 import com.dewa.devconf.utils.PermissionUtils
 import android.Manifest
+import android.bluetooth.BluetoothManager
+//import android.content.Context
 import android.content.pm.PackageManager
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private val bluetoothAdapter: BluetoothAdapter? = BluetoothAdapter.getDefaultAdapter()
+    private val bluetoothAdapter: BluetoothAdapter? by lazy {
+        val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
+        bluetoothManager.adapter
+    }
+
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->

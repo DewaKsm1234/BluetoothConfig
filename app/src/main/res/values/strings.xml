@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Devconf</string>
+    <string name="app_logo">App logo</string>
+
 </resources>

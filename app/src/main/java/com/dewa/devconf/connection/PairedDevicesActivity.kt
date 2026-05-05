@@ -71,10 +71,22 @@ class PairedDevicesActivity : AppCompatActivity() {
                     runOnUiThread { Toast.makeText(this, "Bluetooth permission missing", Toast.LENGTH_SHORT).show() }
                     return@Thread
                 }
-                bluetoothAdapter?.cancelDiscovery()
+                if (BluetoothConnectionHolder.isConnected() && BluetoothConnectionHolder.getDeviceAddress() == device.address) {
+                    runOnUiThread {
+                        val intent = Intent(this, TcuConfigActivity::class.java)
+                        intent.putExtra("device_address", device.address)
+                        startActivity(intent)
+                    }
+                    return@Thread
+                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED ||
+                    ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    bluetoothAdapter?.cancelDiscovery()
+                }
                 val socket = BluetoothConnectionHolder.connect(device)
                 runOnUiThread {
-                    Toast.makeText(this, "Connected to ${device.name ?: device.address}", Toast.LENGTH_SHORT).show()
                     val intent = Intent(this, TcuConfigActivity::class.java)
                     intent.putExtra("device_address", device.address)
                     startActivity(intent)
@@ -91,14 +103,21 @@ class PairedDevicesActivity : AppCompatActivity() {
             val method = device.javaClass.getMethod("removeBond")
             val result = method.invoke(device) as Boolean
             if (result) {
-                Toast.makeText(this, "Device forgotten", Toast.LENGTH_SHORT).show()
-                loadPairedDevices()
+                // Remove from current list view without any toast; keep UI in sync
+                val idx = pairedDevicesList.indexOfFirst { it.address == device.address }
+                if (idx >= 0) {
+                    pairedDevicesList.removeAt(idx)
+                    adapter.notifyItemRemoved(idx)
+                } else {
+                    // Fallback to full refresh
+                    loadPairedDevices()
+                }
             } else {
-                Toast.makeText(this, "Failed to forget device", Toast.LENGTH_SHORT).show()
+                // No notification requested; keep silent
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error forgetting device", e)
-            Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            // Silent failure per requirement
         }
     }
 
@@ -107,7 +126,11 @@ class PairedDevicesActivity : AppCompatActivity() {
         if (BluetoothConnectionHolder.isConnected() && BluetoothConnectionHolder.getDeviceAddress() == device.address) options.add("Disconnect")
         options.add("Forget Device")
         AlertDialog.Builder(this)
-            .setTitle(device.name ?: device.address)
+            .setTitle(
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+                ) device.name ?: device.address else device.address
+            )
             .setItems(options.toTypedArray()) { _, which ->
                 when (options[which]) {
                     "Disconnect" -> BluetoothConnectionHolder.disconnect()
